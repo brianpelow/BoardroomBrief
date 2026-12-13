@@ -14,7 +14,7 @@ class BriefConfig(BaseModel):
     jira_url: str = Field("", description="JIRA instance URL")
     jira_token: str = Field("", description="JIRA API token")
     industry: str = Field("fintech", description="Industry context")
-    model: str = Field("claude-sonnet-4-20250514", description="Claude model")
+    model: str = Field("claude-sonnet-5-5", description="Claude model")
     period_days: int = Field(7, description="Reporting period in days")
     org: str = Field("", description="GitHub organization")
     output_dir: str = Field("briefs", description="Output directory for briefs")

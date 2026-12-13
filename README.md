@@ -31,7 +31,7 @@ Each weekly brief includes:
 ## Quick start
 
 ```bash
-pip install BoardroomBrief
+pip install git+https://github.com/brianpelow/BoardroomBrief
 
 export ANTHROPIC_API_KEY=your_key
 export GITHUB_TOKEN=your_token
