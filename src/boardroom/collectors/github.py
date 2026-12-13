@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -30,7 +30,7 @@ class GitHubCollector:
         if not self.token or not repos:
             return _mock_delivery(period_days)
 
-        since = (datetime.now(timezone.utc) - timedelta(days=period_days)).isoformat()
+        since = (datetime.now(UTC) - timedelta(days=period_days)).isoformat()
         total_prs = 0
         total_lead_hours = 0.0
         contributors: set[str] = set()
@@ -71,7 +71,9 @@ class GitHubCollector:
             )
             if response.status_code != 200:
                 return []
-            return [pr for pr in response.json() if pr.get("merged_at") and pr["merged_at"] >= since]
+            return [
+                pr for pr in response.json() if pr.get("merged_at") and pr["merged_at"] >= since
+            ]
         except Exception:
             return []
 

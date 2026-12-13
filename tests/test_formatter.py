@@ -1,11 +1,11 @@
 """Tests for the brief formatter."""
 
-from boardroom.core.config import BriefConfig
-from boardroom.collectors.github import _mock_delivery
-from boardroom.collectors.jira import _mock_sprint
-from boardroom.collectors.incidents import _mock_incidents
-from boardroom.agents.narrator import synthesize_brief
 from boardroom.agents.formatter import format_markdown
+from boardroom.agents.narrator import synthesize_brief
+from boardroom.collectors.github import _mock_delivery
+from boardroom.collectors.incidents import _mock_incidents
+from boardroom.collectors.jira import _mock_sprint
+from boardroom.core.config import BriefConfig
 
 
 def test_format_markdown_contains_sections() -> None:

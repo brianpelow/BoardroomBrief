@@ -1,10 +1,10 @@
 """Tests for the narrative synthesis agent."""
 
-from boardroom.core.config import BriefConfig
+from boardroom.agents.narrator import _compute_health_score, _identify_risks, synthesize_brief
 from boardroom.collectors.github import _mock_delivery
-from boardroom.collectors.jira import _mock_sprint
 from boardroom.collectors.incidents import _mock_incidents
-from boardroom.agents.narrator import synthesize_brief, _compute_health_score, _identify_risks
+from boardroom.collectors.jira import _mock_sprint
+from boardroom.core.config import BriefConfig
 
 
 def make_config() -> BriefConfig:
@@ -20,7 +20,8 @@ def test_synthesize_returns_brief() -> None:
 
 
 def test_health_score_perfect() -> None:
-    from boardroom.models.brief import DeliverySignals, SprintSignals, IncidentSignals
+    from boardroom.models.brief import DeliverySignals, IncidentSignals, SprintSignals
+
     d = DeliverySignals(change_failure_rate=2.0, avg_lead_time_hours=12.0)
     s = SprintSignals(completion_rate=90.0, blocked_items=0)
     i = IncidentSignals(critical_incidents=0, avg_mttr_hours=0.5)
@@ -28,7 +29,8 @@ def test_health_score_perfect() -> None:
 
 
 def test_health_score_penalizes_incidents() -> None:
-    from boardroom.models.brief import DeliverySignals, SprintSignals, IncidentSignals
+    from boardroom.models.brief import DeliverySignals, IncidentSignals, SprintSignals
+
     d = DeliverySignals()
     s = SprintSignals(completion_rate=80.0)
     i = IncidentSignals(critical_incidents=3, avg_mttr_hours=6.0)
@@ -37,7 +39,8 @@ def test_health_score_penalizes_incidents() -> None:
 
 
 def test_risks_identified_for_blockers() -> None:
-    from boardroom.models.brief import DeliverySignals, SprintSignals, IncidentSignals
+    from boardroom.models.brief import DeliverySignals, IncidentSignals, SprintSignals
+
     d = DeliverySignals()
     s = SprintSignals(blocked_items=5)
     i = IncidentSignals()

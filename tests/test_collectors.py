@@ -1,8 +1,8 @@
 """Tests for data collectors."""
 
 from boardroom.collectors.github import GitHubCollector, _mock_delivery
+from boardroom.collectors.incidents import _mock_incidents, collect_incidents
 from boardroom.collectors.jira import JiraCollector, _mock_sprint
-from boardroom.collectors.incidents import collect_incidents, _mock_incidents
 
 
 def test_mock_delivery_returns_signals() -> None:

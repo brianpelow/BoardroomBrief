@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from datetime import datetime, timezone
+
 from boardroom.models.brief import WeeklyBrief
 
 
@@ -38,8 +38,8 @@ def format_markdown(brief: WeeklyBrief) -> str:
 |--------|-------|
 | Completion | {brief.sprint.completed_points}/{brief.sprint.total_points} points ({brief.sprint.completion_rate:.0f}%) |
 | Blocked items | {brief.sprint.blocked_items} |
-| Goals met | {', '.join(brief.sprint.goals_met) or 'none'} |
-| Goals at risk | {', '.join(brief.sprint.goals_at_risk) or 'none'} |
+| Goals met | {", ".join(brief.sprint.goals_met) or "none"} |
+| Goals at risk | {", ".join(brief.sprint.goals_at_risk) or "none"} |
 
 ## Incidents
 
