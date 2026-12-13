@@ -1,6 +1,6 @@
 """Tests for brief data models."""
 
-from boardroom.models.brief import DeliverySignals, SprintSignals, IncidentSignals, WeeklyBrief
+from boardroom.models.brief import DeliverySignals, IncidentSignals, SprintSignals, WeeklyBrief
 
 
 def test_delivery_defaults() -> None:

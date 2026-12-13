@@ -6,12 +6,12 @@ import typer
 from rich.console import Console
 from rich.panel import Panel
 
-from boardroom.core.config import BriefConfig
-from boardroom.collectors.github import GitHubCollector, _mock_delivery
-from boardroom.collectors.jira import JiraCollector, _mock_sprint
-from boardroom.collectors.incidents import collect_incidents
-from boardroom.agents.narrator import synthesize_brief
 from boardroom.agents.formatter import format_markdown, save_brief
+from boardroom.agents.narrator import synthesize_brief
+from boardroom.collectors.github import GitHubCollector, _mock_delivery
+from boardroom.collectors.incidents import collect_incidents
+from boardroom.collectors.jira import _mock_sprint
+from boardroom.core.config import BriefConfig
 
 app = typer.Typer(name="boardroom-brief", help="Autonomous executive engineering brief generator.")
 console = Console()
@@ -42,17 +42,21 @@ def generate(
 
     brief = synthesize_brief(delivery, sprint, incidents, config)
 
-    console.print(Panel.fit(
-        f"Health score: [bold]{brief.health_score}/100[/bold]\n"
-        f"PRs merged: {brief.delivery.prs_merged} | Deployments: {brief.delivery.deployments}\n"
-        f"Sprint: {brief.sprint.completion_rate:.0f}% complete\n"
-        f"Incidents: {brief.incidents.total_incidents} ({brief.incidents.critical_incidents} critical)",
-        title="Weekly Engineering Brief",
-        border_style="blue",
-    ))
+    console.print(
+        Panel.fit(
+            f"Health score: [bold]{brief.health_score}/100[/bold]\n"
+            f"PRs merged: {brief.delivery.prs_merged} | Deployments: {brief.delivery.deployments}\n"
+            f"Sprint: {brief.sprint.completion_rate:.0f}% complete\n"
+            f"Incidents: {brief.incidents.total_incidents} ({brief.incidents.critical_incidents} "
+            "critical)",
+            title="Weekly Engineering Brief",
+            border_style="blue",
+        )
+    )
 
     if output:
         from pathlib import Path
+
         Path(output).write_text(format_markdown(brief))
         console.print(f"[green]✓[/green] Brief saved to [cyan]{output}[/cyan]")
     else:

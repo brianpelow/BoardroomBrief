@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC
+
 from boardroom.models.brief import IncidentSignals
 
 
@@ -14,9 +16,11 @@ def collect_incidents(
         return _mock_incidents()
 
     try:
+        from datetime import datetime, timedelta
+
         import httpx
-        from datetime import datetime, timedelta, timezone
-        since = (datetime.now(timezone.utc) - timedelta(days=lookback_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        since = (datetime.now(UTC) - timedelta(days=lookback_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
         with httpx.Client(timeout=30) as client:
             response = client.get(
                 "https://api.pagerduty.com/incidents",

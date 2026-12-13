@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+
 from pydantic import BaseModel, Field
 
 
@@ -20,7 +21,7 @@ class BriefConfig(BaseModel):
     output_dir: str = Field("briefs", description="Output directory for briefs")
 
     @classmethod
-    def from_env(cls) -> "BriefConfig":
+    def from_env(cls) -> BriefConfig:
         return cls(
             openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", ""),
             github_token=os.environ.get("GITHUB_TOKEN", ""),

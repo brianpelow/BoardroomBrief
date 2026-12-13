@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import os
-from datetime import datetime, timezone
-from boardroom.models.brief import WeeklyBrief, DeliverySignals, SprintSignals, IncidentSignals
+from datetime import UTC, datetime
+
 from boardroom.core.config import BriefConfig
+from boardroom.models.brief import DeliverySignals, IncidentSignals, SprintSignals, WeeklyBrief
 
 
 def synthesize_brief(
@@ -15,7 +15,7 @@ def synthesize_brief(
     config: BriefConfig,
 ) -> WeeklyBrief:
     """Synthesize all signals into a weekly brief."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     health_score = _compute_health_score(delivery, sprint, incidents)
 
     brief = WeeklyBrief(
@@ -44,6 +44,7 @@ def synthesize_brief(
 def _ai_narrative(brief: WeeklyBrief, config: BriefConfig) -> str:
     try:
         from openai import OpenAI
+
         client = OpenAI(base_url="https://openrouter.ai/api/v1", api_key=config.openrouter_api_key)
 
         prompt = f"""You are a VP of Engineering writing a weekly briefing for executive leadership at a {config.industry} company.
@@ -60,15 +61,15 @@ DELIVERY ({brief.delivery.period_days} days):
 SPRINT ({brief.sprint.sprint_name}):
 - Completion: {brief.sprint.completed_points}/{brief.sprint.total_points} points ({brief.sprint.completion_rate:.0f}%)
 - Blocked items: {brief.sprint.blocked_items}
-- Goals met: {', '.join(brief.sprint.goals_met) or 'none'}
-- Goals at risk: {', '.join(brief.sprint.goals_at_risk) or 'none'}
+- Goals met: {", ".join(brief.sprint.goals_met) or "none"}
+- Goals at risk: {", ".join(brief.sprint.goals_at_risk) or "none"}
 
 INCIDENTS ({brief.delivery.period_days} days):
 - Total: {brief.incidents.total_incidents} ({brief.incidents.critical_incidents} critical, {brief.incidents.high_incidents} high)
 - Avg MTTR: {brief.incidents.avg_mttr_hours:.1f} hours
-- Services affected: {', '.join(brief.incidents.services_affected) or 'none'}
+- Services affected: {", ".join(brief.incidents.services_affected) or "none"}
 
-KEY RISKS: {', '.join(brief.key_risks) or 'none'}
+KEY RISKS: {", ".join(brief.key_risks) or "none"}
 
 Write a 4-paragraph executive engineering brief:
 1. Opening: overall health and headline number
@@ -90,7 +91,13 @@ Include compliance context relevant to {config.industry}. No filler."""
 
 
 def _template_narrative(brief: WeeklyBrief) -> str:
-    health = "strong" if brief.health_score >= 75 else "moderate" if brief.health_score >= 50 else "needs attention"
+    health = (
+        "strong"
+        if brief.health_score >= 75
+        else "moderate"
+        if brief.health_score >= 50
+        else "needs attention"
+    )
     return f"""## Weekly Engineering Brief
 
 **Engineering health: {health} ({brief.health_score}/100)**
@@ -99,9 +106,9 @@ The engineering organization delivered {brief.delivery.prs_merged} pull requests
 
 Sprint {brief.sprint.sprint_name} is at {brief.sprint.completion_rate:.0f}% completion ({brief.sprint.completed_points}/{brief.sprint.total_points} points). {len(brief.sprint.goals_met)} sprint goals were met{"." if not brief.sprint.goals_at_risk else f", with {len(brief.sprint.goals_at_risk)} goal(s) at risk: {', '.join(brief.sprint.goals_at_risk)}."} There are currently {brief.sprint.blocked_items} blocked items requiring attention.
 
-The platform experienced {brief.incidents.total_incidents} incidents this period ({brief.incidents.critical_incidents} critical, {brief.incidents.high_incidents} high severity). Mean time to restore was {brief.incidents.avg_mttr_hours:.1f} hours. {"Recurring issues have been identified in: " + ', '.join(brief.incidents.recurring_issues) + "." if brief.incidents.recurring_issues else "No recurring incident patterns were identified."}
+The platform experienced {brief.incidents.total_incidents} incidents this period ({brief.incidents.critical_incidents} critical, {brief.incidents.high_incidents} high severity). Mean time to restore was {brief.incidents.avg_mttr_hours:.1f} hours. {"Recurring issues have been identified in: " + ", ".join(brief.incidents.recurring_issues) + "." if brief.incidents.recurring_issues else "No recurring incident patterns were identified."}
 
-**Recommended actions**: {' '.join(brief.recommended_actions[:3])} {brief.compliance_notes}
+**Recommended actions**: {" ".join(brief.recommended_actions[:3])} {brief.compliance_notes}
 """
 
 
@@ -176,8 +183,13 @@ def _recommend_actions(
 
 def _compliance_notes(incidents: IncidentSignals, config: BriefConfig) -> str:
     if config.industry == "fintech":
+        critical_note = (
+            "Critical incidents require regulatory notification review per FFIEC guidelines. "
+            if incidents.critical_incidents > 0
+            else ""
+        )
         return (
-            f"{'Critical incidents require regulatory notification review per FFIEC guidelines. ' if incidents.critical_incidents > 0 else ''}"
-            "All incidents are logged in the change management system per SOX ITGC requirements."
+            critical_note
+            + "All incidents are logged in the change management system per SOX ITGC requirements."
         )
     return "All incidents logged per operational compliance requirements."

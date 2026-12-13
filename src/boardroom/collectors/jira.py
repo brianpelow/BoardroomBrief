@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from typing import Any
+
 import httpx
+
 from boardroom.models.brief import SprintSignals
 
 
