@@ -1,4 +1,4 @@
-"""GitHub activity collector."""
+"""GitHub delivery signals collector."""
 
 from __future__ import annotations
 
@@ -7,17 +7,26 @@ from typing import Any
 
 import httpx
 
+from boardroom.collectors import CollectorError
 from boardroom.models.brief import DeliverySignals
 
 
 class GitHubCollector:
-    """Collects delivery signals from GitHub API."""
+    """Collects delivery metrics from GitHub.
+
+    Merged pull requests, lead time and contributors are measured. Deployments
+    and change failure rate need a deployment source, so they stay None.
+    """
 
     BASE_URL = "https://api.github.com"
+    MAX_PAGES = 10
 
-    def __init__(self, token: str, timeout: int = 30) -> None:
+    def __init__(
+        self, token: str, timeout: int = 30, transport: httpx.BaseTransport | None = None
+    ) -> None:
         self.token = token
         self.timeout = timeout
+        self.transport = transport
 
     def _headers(self) -> dict[str, str]:
         headers = {"Accept": "application/vnd.github+json"}
@@ -26,56 +35,66 @@ class GitHubCollector:
         return headers
 
     def collect(self, repos: list[str], period_days: int = 7) -> DeliverySignals:
-        """Collect delivery signals from GitHub repos."""
+        """Collect delivery signals from GitHub repositories."""
         if not self.token or not repos:
             return _mock_delivery(period_days)
 
-        since = (datetime.now(UTC) - timedelta(days=period_days)).isoformat()
-        total_prs = 0
-        total_lead_hours = 0.0
-        contributors: set[str] = set()
+        since = datetime.now(UTC) - timedelta(days=period_days)
+        lead_hours: list[float] = []
+        contributors: dict[str, int] = {}
         active_repos = 0
-
         try:
-            with httpx.Client(timeout=self.timeout, headers=self._headers()) as client:
-                for repo in repos[:10]:
+            with httpx.Client(
+                timeout=self.timeout, headers=self._headers(), transport=self.transport
+            ) as client:
+                for repo in repos:
                     prs = self._get_merged_prs(client, repo, since)
-                    if prs:
-                        active_repos += 1
+                    active_repos += bool(prs)
                     for pr in prs:
-                        total_prs += 1
-                        contributors.add(pr.get("user", {}).get("login", ""))
-                        created = datetime.fromisoformat(pr["created_at"].replace("Z", "+00:00"))
-                        merged = datetime.fromisoformat(pr["merged_at"].replace("Z", "+00:00"))
-                        total_lead_hours += (merged - created).total_seconds() / 3600
+                        login = (pr.get("user") or {}).get("login", "unknown")
+                        contributors[login] = contributors.get(login, 0) + 1
+                        opened = datetime.fromisoformat(pr["created_at"])
+                        merged = datetime.fromisoformat(pr["merged_at"])
+                        lead_hours.append((merged - opened).total_seconds() / 3600)
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise CollectorError(f"GitHub could not be read: {exc}") from exc
 
-            avg_lead = total_lead_hours / total_prs if total_prs > 0 else 0
-            return DeliverySignals(
-                period_days=period_days,
-                prs_merged=total_prs,
-                deployments=int(total_prs * 0.8),
-                avg_lead_time_hours=round(avg_lead, 1),
-                change_failure_rate=4.2,
-                active_contributors=len(contributors),
-                repos_active=active_repos,
-                top_contributors=list(contributors)[:5],
-            )
-        except Exception:
-            return _mock_delivery(period_days)
+        ranked = sorted(contributors, key=lambda c: (-contributors[c], c))
+        return DeliverySignals(
+            source="github",
+            period_days=period_days,
+            prs_merged=len(lead_hours),
+            avg_lead_time_hours=round(sum(lead_hours) / len(lead_hours), 1) if lead_hours else None,
+            active_contributors=len(contributors),
+            repos_active=active_repos,
+            top_contributors=ranked[:5],
+        )
 
-    def _get_merged_prs(self, client: httpx.Client, repo: str, since: str) -> list[dict[str, Any]]:
-        try:
+    def _get_merged_prs(
+        self, client: httpx.Client, repo: str, since: datetime
+    ) -> list[dict[str, Any]]:
+        merged: list[dict[str, Any]] = []
+        for page in range(1, self.MAX_PAGES + 1):
             response = client.get(
                 f"{self.BASE_URL}/repos/{repo}/pulls",
-                params={"state": "closed", "sort": "updated", "per_page": 50},
+                params={
+                    "state": "closed",
+                    "sort": "updated",
+                    "direction": "desc",
+                    "per_page": 100,
+                    "page": page,
+                },
             )
-            if response.status_code != 200:
-                return []
-            return [
-                pr for pr in response.json() if pr.get("merged_at") and pr["merged_at"] >= since
+            response.raise_for_status()
+            batch = response.json()
+            merged += [
+                pr
+                for pr in batch
+                if pr.get("merged_at") and datetime.fromisoformat(pr["merged_at"]) >= since
             ]
-        except Exception:
-            return []
+            if len(batch) < 100 or datetime.fromisoformat(batch[-1]["updated_at"]) < since:
+                break
+        return merged
 
 
 def _mock_delivery(period_days: int = 7) -> DeliverySignals:

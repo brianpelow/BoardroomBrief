@@ -8,11 +8,12 @@ from pydantic import BaseModel, Field
 class DeliverySignals(BaseModel):
     """Engineering delivery signals for the period."""
 
+    source: str = "sample"
     period_days: int = 7
     prs_merged: int = 0
-    deployments: int = 0
-    avg_lead_time_hours: float = 0.0
-    change_failure_rate: float = 0.0
+    deployments: int | None = None
+    avg_lead_time_hours: float | None = None
+    change_failure_rate: float | None = None
     active_contributors: int = 0
     repos_active: int = 0
     top_contributors: list[str] = Field(default_factory=list)
@@ -21,6 +22,8 @@ class DeliverySignals(BaseModel):
 class SprintSignals(BaseModel):
     """JIRA sprint progress signals."""
 
+    source: str = "sample"
+    unit: str = Field("points", description="points or issues")
     sprint_name: str = ""
     total_points: int = 0
     completed_points: int = 0
@@ -34,10 +37,11 @@ class SprintSignals(BaseModel):
 class IncidentSignals(BaseModel):
     """Incident history signals for the period."""
 
+    source: str = "sample"
     total_incidents: int = 0
     critical_incidents: int = 0
     high_incidents: int = 0
-    avg_mttr_hours: float = 0.0
+    avg_mttr_hours: float | None = None
     services_affected: list[str] = Field(default_factory=list)
     recurring_issues: list[str] = Field(default_factory=list)
 
@@ -57,3 +61,12 @@ class WeeklyBrief(BaseModel):
     recommended_actions: list[str] = Field(default_factory=list)
     compliance_notes: str = ""
     health_score: int = Field(0, description="0-100 overall engineering health")
+
+    @property
+    def sample_sources(self) -> list[str]:
+        parts = {
+            "delivery": self.delivery.source,
+            "sprint": self.sprint.source,
+            "incidents": self.incidents.source,
+        }
+        return [name for name, source in parts.items() if source == "sample"]

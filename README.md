@@ -8,48 +8,46 @@
 
 ## Overview
 
-BoardroomBrief autonomously generates weekly engineering briefings for
-executive leadership. It pulls delivery signals from GitHub, sprint data
-from JIRA, and incident history, then synthesizes them into a structured,
-exec-ready narrative using Claude.
+BoardroomBrief turns delivery, sprint and incident data into a weekly engineering brief for executives. The numbers and the health score come from fixed rules. A language model, if configured, only writes the prose around them.
 
-Built for engineering leaders in regulated financial services and
-manufacturing who need to communicate engineering performance to boards,
-CFOs, and audit committees in a clear, consistent, data-driven format.
+Built for engineering leaders in regulated financial services and manufacturing who report engineering performance to boards, CFOs and audit committees.
 
-## What it produces
+## What is measured
 
-Each weekly brief includes:
-- Delivery velocity summary (PRs merged, deployments, lead time)
-- Sprint progress and goal attainment
-- Incident summary and MTTR trends
-- Team health signals
-- Key risks and blockers
-- Recommended leadership actions
-- Compliance and audit notes
+| Signal | Source | Notes |
+|---|---|---|
+| PRs merged, lead time, contributors | GitHub | Needs `GITHUB_TOKEN` and at least one `--repo` |
+| Sprint progress, blocked items | JIRA | Counted in issues; needs `--jira-project` |
+| Incidents, time to restore | PagerDuty | P1 counts as critical, other high urgency as high |
+| Deployments, change failure rate | None yet | Shown as "not measured" |
+
+A source with no credentials uses sample data, and the brief says so at the top. A source with credentials that fails stops the run, and no brief is written.
 
 ## Quick start
 
 ```bash
 pip install git+https://github.com/brianpelow/BoardroomBrief
 
-export ANTHROPIC_API_KEY=your_key
-export GITHUB_TOKEN=your_token
+# Sample data, no credentials
+boardroom-brief generate --mock
 
-boardroom-brief generate --org my-org --period weekly
-boardroom-brief generate --org my-org --output brief.md
-boardroom-brief schedule --cron "0 8 * * MON"
+# Your data
+export GITHUB_TOKEN=your_token
+boardroom-brief generate --repo my-org/api --repo my-org/web --output brief.md
 ```
+
+To run it weekly, call the command from cron or a scheduled GitHub Actions workflow.
 
 ## Configuration
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| ANTHROPIC_API_KEY | Claude API key | Yes |
 | GITHUB_TOKEN | GitHub API token | No |
-| JIRA_URL | JIRA instance URL | No |
-| JIRA_TOKEN | JIRA API token | No |
-| BRIEF_INDUSTRY | Industry context | No |
+| JIRA_URL, JIRA_TOKEN | JIRA instance and token | No |
+| PAGERDUTY_TOKEN | PagerDuty API token | No |
+| OPENROUTER_API_KEY | Enables model-written prose | No |
+| BRIEF_MODEL | OpenRouter model, default `openrouter/free` | No |
+| BRIEF_INDUSTRY | Industry context, default `fintech` | No |
 
 ## License
 

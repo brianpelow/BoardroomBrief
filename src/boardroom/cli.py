@@ -8,9 +8,10 @@ from rich.panel import Panel
 
 from boardroom.agents.formatter import format_markdown, save_brief
 from boardroom.agents.narrator import synthesize_brief
-from boardroom.collectors.github import GitHubCollector, _mock_delivery
+from boardroom.collectors import CollectorError
+from boardroom.collectors.github import GitHubCollector
 from boardroom.collectors.incidents import collect_incidents
-from boardroom.collectors.jira import _mock_sprint
+from boardroom.collectors.jira import JiraCollector
 from boardroom.core.config import BriefConfig
 
 app = typer.Typer(name="boardroom-brief", help="Autonomous executive engineering brief generator.")
@@ -19,26 +20,25 @@ console = Console()
 
 @app.command("generate")
 def generate(
-    org: str = typer.Option("", "--org", "-o", help="GitHub organization"),
+    repo: list[str] = typer.Option([], "--repo", "-r", help="owner/name; repeat for each repo"),
+    jira_project: str = typer.Option("", "--jira-project", help="JIRA project key"),
     period: int = typer.Option(7, "--period", "-p", help="Reporting period in days"),
     output: str = typer.Option("", "--output", help="Output file path"),
-    use_mock: bool = typer.Option(True, "--mock/--no-mock", help="Use mock data"),
+    use_mock: bool = typer.Option(False, "--mock", help="Use sample data for every source"),
 ) -> None:
     """Generate a weekly engineering brief."""
     config = BriefConfig.from_env()
-    if org:
-        config = BriefConfig(**{**config.model_dump(), "org": org, "period_days": period})
-
     console.print("[bold blue]BoardroomBrief[/bold blue] — generating weekly brief...\n")
 
-    if use_mock or not config.has_github:
-        delivery = _mock_delivery(period)
-    else:
-        collector = GitHubCollector(token=config.github_token)
-        delivery = collector.collect(repos=[], period_days=period)
-
-    sprint = _mock_sprint()
-    incidents = collect_incidents(lookback_days=period)
+    if use_mock:
+        config = BriefConfig(industry=config.industry)
+    try:
+        delivery = GitHubCollector(token=config.github_token).collect(repo, period)
+        sprint = JiraCollector(config.jira_url, config.jira_token).collect(jira_project)
+        incidents = collect_incidents(config.pagerduty_token, period)
+    except CollectorError as exc:
+        console.print(f"[red]No brief written.[/red] {exc}")
+        raise typer.Exit(1) from exc
 
     brief = synthesize_brief(delivery, sprint, incidents, config)
 

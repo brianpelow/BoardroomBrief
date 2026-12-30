@@ -1,4 +1,4 @@
-"""JIRA sprint collector."""
+"""JIRA sprint signals collector."""
 
 from __future__ import annotations
 
@@ -6,62 +6,82 @@ from typing import Any
 
 import httpx
 
+from boardroom.collectors import CollectorError
 from boardroom.models.brief import SprintSignals
 
 
 class JiraCollector:
-    """Collects sprint signals from JIRA API."""
+    """Collects sprint progress from JIRA.
 
-    def __init__(self, base_url: str, token: str, timeout: int = 30) -> None:
+    Story points live in a custom field whose ID differs per site, so progress is
+    counted in issues.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        timeout: int = 30,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.timeout = timeout
-
-    def _headers(self) -> dict[str, str]:
-        return {
-            "Authorization": f"Bearer {self.token}",
-            "Content-Type": "application/json",
-        }
+        self.transport = transport
 
     def collect(self, project_key: str) -> SprintSignals:
-        """Collect sprint signals from a JIRA project."""
-        if not self.token or not self.base_url:
+        """Collect the active sprint of the project's first board."""
+        if not self.token or not self.base_url or not project_key:
             return _mock_sprint()
-
+        headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
+        api = f"{self.base_url}/rest/agile/1.0"
         try:
-            with httpx.Client(timeout=self.timeout) as client:
-                response = client.get(
-                    f"{self.base_url}/rest/agile/1.0/board",
-                    headers=self._headers(),
-                    params={"projectKeyOrId": project_key},
-                )
-                response.raise_for_status()
-                boards = response.json().get("values", [])
+            with httpx.Client(
+                timeout=self.timeout, headers=headers, transport=self.transport
+            ) as client:
+                boards = _get(client, f"{api}/board", {"projectKeyOrId": project_key})["values"]
                 if not boards:
-                    return _mock_sprint()
-
-                board_id = boards[0]["id"]
-                sprint_response = client.get(
-                    f"{self.base_url}/rest/agile/1.0/board/{board_id}/sprint",
-                    headers=self._headers(),
-                    params={"state": "active"},
-                )
-                sprint_response.raise_for_status()
-                sprints = sprint_response.json().get("values", [])
+                    raise CollectorError(f"JIRA has no board for project {project_key}")
+                sprints = _get(
+                    client, f"{api}/board/{boards[0]['id']}/sprint", {"state": "active"}
+                )["values"]
                 if not sprints:
-                    return _mock_sprint()
+                    return _summarize("No active sprint", [])
+                issues: list[dict[str, Any]] = []
+                while True:
+                    page = _get(
+                        client,
+                        f"{api}/sprint/{sprints[0]['id']}/issue",
+                        {"fields": "status", "maxResults": 100, "startAt": len(issues)},
+                    )
+                    issues += page["issues"]
+                    if not page["issues"] or len(issues) >= page.get("total", 0):
+                        break
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            raise CollectorError(f"JIRA could not be read: {exc}") from exc
+        return _summarize(sprints[0].get("name", ""), issues)
 
-                return _parse_sprint(sprints[0])
-        except Exception:
-            return _mock_sprint()
+
+def _get(client: httpx.Client, url: str, params: dict[str, Any]) -> dict[str, Any]:
+    response = client.get(url, params=params)
+    response.raise_for_status()
+    return response.json()
 
 
-def _parse_sprint(data: dict[str, Any]) -> SprintSignals:
+def _summarize(name: str, issues: list[dict[str, Any]]) -> SprintSignals:
+    statuses = [i["fields"]["status"] for i in issues]
+    done = sum(1 for s in statuses if s["statusCategory"]["key"] == "done")
+    active = sum(1 for s in statuses if s["statusCategory"]["key"] == "indeterminate")
+    blocked = sum(1 for s in statuses if "blocked" in s.get("name", "").lower())
     return SprintSignals(
-        sprint_name=data.get("name", ""),
-        total_points=data.get("totalPoints", 0),
-        completed_points=data.get("completedPoints", 0),
-        completion_rate=data.get("completedPoints", 0) / max(data.get("totalPoints", 1), 1) * 100,
+        source="jira",
+        unit="issues",
+        sprint_name=name,
+        total_points=len(issues),
+        completed_points=done,
+        in_progress_points=active,
+        blocked_items=blocked,
+        completion_rate=round(done / len(issues) * 100, 1) if issues else 0.0,
     )
 
 
