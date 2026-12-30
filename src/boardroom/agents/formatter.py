@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from boardroom.agents.narrator import fmt
 from boardroom.models.brief import WeeklyBrief
 
 
@@ -12,10 +13,17 @@ def format_markdown(brief: WeeklyBrief) -> str:
     risks = "\n".join(f"- {r}" for r in brief.key_risks) or "- None identified"
     actions = "\n".join(f"- {a}" for a in brief.recommended_actions) or "- None"
 
-    return f"""# Engineering Weekly Brief
-**Period**: {brief.period_start} | **Generated**: {brief.generated_at[:10]} | **Industry**: {brief.industry}
-**Health Score**: {brief.health_score}/100
+    notice = (
+        f"\n> **Sample data** for: {', '.join(brief.sample_sources)}. "
+        "These figures are illustrative, not measured.\n"
+        if brief.sample_sources
+        else ""
+    )
 
+    return f"""# Engineering Weekly Brief
+**Period**: {brief.period_start} to {brief.period_end} | **Generated**: {brief.generated_at[:10]} | **Industry**: {brief.industry}
+**Health Score**: {brief.health_score}/100
+{notice}
 ---
 
 {brief.narrative}
@@ -27,16 +35,16 @@ def format_markdown(brief: WeeklyBrief) -> str:
 | Metric | Value |
 |--------|-------|
 | PRs merged | {brief.delivery.prs_merged} |
-| Deployments | {brief.delivery.deployments} |
-| Avg lead time | {brief.delivery.avg_lead_time_hours:.1f} hours |
-| Change failure rate | {brief.delivery.change_failure_rate:.1f}% |
+| Deployments | {fmt(brief.delivery.deployments, 'd')} |
+| Avg lead time | {fmt(brief.delivery.avg_lead_time_hours, unit=' hours')} |
+| Change failure rate | {fmt(brief.delivery.change_failure_rate, unit='%')} |
 | Active contributors | {brief.delivery.active_contributors} |
 
 ## Sprint: {brief.sprint.sprint_name}
 
 | Metric | Value |
 |--------|-------|
-| Completion | {brief.sprint.completed_points}/{brief.sprint.total_points} points ({brief.sprint.completion_rate:.0f}%) |
+| Completion | {brief.sprint.completed_points}/{brief.sprint.total_points} {brief.sprint.unit} ({brief.sprint.completion_rate:.0f}%) |
 | Blocked items | {brief.sprint.blocked_items} |
 | Goals met | {", ".join(brief.sprint.goals_met) or "none"} |
 | Goals at risk | {", ".join(brief.sprint.goals_at_risk) or "none"} |
@@ -48,7 +56,7 @@ def format_markdown(brief: WeeklyBrief) -> str:
 | Total | {brief.incidents.total_incidents} |
 | Critical | {brief.incidents.critical_incidents} |
 | High | {brief.incidents.high_incidents} |
-| Avg MTTR | {brief.incidents.avg_mttr_hours:.1f} hours |
+| Avg MTTR | {fmt(brief.incidents.avg_mttr_hours, unit=' hours')} |
 
 ## Key risks
 

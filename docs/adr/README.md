@@ -1,3 +1,5 @@
-# Architecture Decision Records
+# Architecture decision records
 
-This directory contains ADRs for BoardroomBrief.
+| Record | Decision |
+|--------|----------|
+| [0001](./0001-report-only-what-was-measured.md) | Report only what was measured |

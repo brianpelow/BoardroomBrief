@@ -15,7 +15,8 @@ class BriefConfig(BaseModel):
     jira_url: str = Field("", description="JIRA instance URL")
     jira_token: str = Field("", description="JIRA API token")
     industry: str = Field("fintech", description="Industry context")
-    model: str = Field("claude-sonnet-5-5", description="Claude model")
+    pagerduty_token: str = Field("", description="PagerDuty API token")
+    model: str = Field("openrouter/free", description="OpenRouter model for the narrative")
     period_days: int = Field(7, description="Reporting period in days")
     org: str = Field("", description="GitHub organization")
     output_dir: str = Field("briefs", description="Output directory for briefs")
@@ -29,6 +30,8 @@ class BriefConfig(BaseModel):
             jira_token=os.environ.get("JIRA_TOKEN", ""),
             industry=os.environ.get("BRIEF_INDUSTRY", "fintech"),
             org=os.environ.get("GITHUB_ORG", ""),
+            pagerduty_token=os.environ.get("PAGERDUTY_TOKEN", ""),
+            model=os.environ.get("BRIEF_MODEL", "openrouter/free"),
         )
 
     @property
